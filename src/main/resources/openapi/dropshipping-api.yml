@@ -1,0 +1,432 @@
+openapi: 3.0.3
+
+info:
+  title: Dropshipping Service API
+  description: |
+    API para la gestión de órdenes Dropshipping por parte de proveedores.
+    Contrato API First — fuente de verdad para la generación de código con openapi-generator.
+  version: 1.0.0
+  contact:
+    name: Equipo Dropshipping
+  license:
+    name: Privado
+
+servers:
+  - url: http://localhost:8080
+    description: Desarrollo local
+  - url: https://api.dropshipping.internal
+    description: Producción
+
+tags:
+  - name: ProviderOrders
+    description: Operaciones de gestión de órdenes para el proveedor autenticado
+
+paths:
+
+  /api/v1/providers/me/orders:
+    get:
+      summary: Listar órdenes asignadas al proveedor autenticado
+      description: |
+        Retorna todas las órdenes Dropshipping asignadas al proveedor identificado por el token
+        JWT de la sesión. Las órdenes se retornan ordenadas por `expectedDispatchDate` ascendente.
+      operationId: getMyOrders
+      tags:
+        - ProviderOrders
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          description: Filtra por estado de la orden. Si se omite, retorna todos los estados.
+          required: false
+          schema:
+            $ref: '#/components/schemas/OrderStatus'
+      responses:
+        '200':
+          description: Lista de órdenes del proveedor (puede ser vacía)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ProviderOrderView'
+              examples:
+                conOrdenes:
+                  summary: Proveedor con órdenes pendientes
+                  value:
+                    - orderId: "550e8400-e29b-41d4-a716-446655440000"
+                      productCode: "PROD-001"
+                      productDescription: "Silla ergonómica de oficina"
+                      quantity: 2
+                      deliveryAddress:
+                        street: "Av. Providencia 1234, Piso 3"
+                        city: "Santiago"
+                        region: "Metropolitana"
+                        postalCode: "7500000"
+                        country: "CL"
+                      customerContact:
+                        name: "Juan Pérez"
+                        phone: "+56912345678"
+                        email: "juan.perez@email.com"
+                      expectedDispatchDate: "2026-07-10"
+                      specialConditions: "Entregar en horario de oficina (9:00-18:00)"
+                      status: "PENDING"
+                      estimatedDispatchDate: null
+                      rejectionReason: null
+                      createdAt: "2026-06-27T10:00:00Z"
+                      updatedAt: "2026-06-27T10:00:00Z"
+                sinOrdenes:
+                  summary: Proveedor sin órdenes
+                  value: []
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/providers/me/orders/{orderId}/accept:
+    post:
+      summary: Aceptar una orden asignada
+      description: |
+        El proveedor acepta la orden indicando una fecha estimada de despacho. La fecha estimada
+        debe ser igual o posterior a la fecha actual. Solo se pueden aceptar órdenes en estado
+        PENDING. La acción queda registrada en el log de auditoría con actor y timestamp.
+        El analista de compras y logística recibe una notificación tras la aceptación.
+      operationId: acceptOrder
+      tags:
+        - ProviderOrders
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: orderId
+          in: path
+          description: Identificador UUID de la orden a aceptar
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AcceptOrderRequest'
+            examples:
+              aceptacion:
+                summary: Aceptación con fecha estimada
+                value:
+                  estimatedDispatchDate: "2026-07-08"
+      responses:
+        '200':
+          description: Orden aceptada exitosamente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProviderOrderView'
+        '400':
+          description: |
+            Datos de entrada inválidos. Posibles causas:
+            - `estimatedDispatchDate` no fue proporcionada
+            - `estimatedDispatchDate` es anterior a la fecha actual
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                fechaInvalida:
+                  value:
+                    code: "INVALID_DISPATCH_DATE"
+                    message: "La fecha estimada de despacho debe ser igual o posterior a la fecha actual."
+                    timestamp: "2026-06-27T15:00:00Z"
+        '404':
+          description: Orden no encontrada o no pertenece al proveedor autenticado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                noEncontrada:
+                  value:
+                    code: "ORDER_NOT_FOUND"
+                    message: "La orden especificada no existe o no está asignada a este proveedor."
+                    timestamp: "2026-06-27T15:00:00Z"
+        '409':
+          description: La orden ya fue aceptada o rechazada (conflicto de estado)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                conflictoEstado:
+                  value:
+                    code: "INVALID_ORDER_STATE_TRANSITION"
+                    message: "La orden ya se encuentra en estado ACCEPTED y no puede ser modificada."
+                    timestamp: "2026-06-27T15:00:00Z"
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/providers/me/orders/{orderId}/reject:
+    post:
+      summary: Rechazar una orden asignada
+      description: |
+        El proveedor rechaza la orden indicando el motivo. El motivo es obligatorio y debe tener
+        entre 10 y 500 caracteres. Solo se pueden rechazar órdenes en estado PENDING. La acción
+        queda registrada en el log de auditoría. El equipo comercial recibe una alerta inmediata.
+      operationId: rejectOrder
+      tags:
+        - ProviderOrders
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: orderId
+          in: path
+          description: Identificador UUID de la orden a rechazar
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RejectOrderRequest'
+            examples:
+              rechazo:
+                summary: Rechazo con motivo
+                value:
+                  rejectionReason: "No tenemos stock disponible del producto PROD-001 para la fecha solicitada."
+      responses:
+        '200':
+          description: Orden rechazada exitosamente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProviderOrderView'
+        '400':
+          description: |
+            Datos de entrada inválidos. Posibles causas:
+            - `rejectionReason` no fue proporcionado
+            - `rejectionReason` tiene menos de 10 o más de 500 caracteres
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                motivoInvalido:
+                  value:
+                    code: "INVALID_REJECTION_REASON"
+                    message: "El motivo de rechazo debe tener entre 10 y 500 caracteres."
+                    timestamp: "2026-06-27T15:00:00Z"
+        '404':
+          description: Orden no encontrada o no pertenece al proveedor autenticado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: La orden ya fue aceptada o rechazada (conflicto de estado)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+components:
+
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Token JWT obtenido desde el sistema de autenticación del portal
+
+  schemas:
+
+    OrderStatus:
+      type: string
+      enum:
+        - PENDING
+        - ACCEPTED
+        - REJECTED
+      description: |
+        Estado de la orden:
+        - PENDING: asignada al proveedor, pendiente de gestión
+        - ACCEPTED: aceptada por el proveedor con fecha estimada de despacho
+        - REJECTED: rechazada por el proveedor con motivo indicado
+
+    DeliveryAddress:
+      type: object
+      required:
+        - street
+        - city
+        - region
+        - postalCode
+        - country
+      properties:
+        street:
+          type: string
+          description: Calle, número, piso o departamento
+          example: "Av. Providencia 1234, Piso 3"
+        city:
+          type: string
+          description: Ciudad o municipio
+          example: "Santiago"
+        region:
+          type: string
+          description: Región, provincia o estado
+          example: "Metropolitana"
+        postalCode:
+          type: string
+          description: Código postal
+          example: "7500000"
+        country:
+          type: string
+          description: País
+          example: "CL"
+
+    CustomerContact:
+      type: object
+      required:
+        - name
+        - phone
+      properties:
+        name:
+          type: string
+          description: Nombre completo del cliente
+          example: "Juan Pérez"
+        phone:
+          type: string
+          description: Teléfono de contacto del cliente
+          example: "+56912345678"
+        email:
+          type: string
+          format: email
+          nullable: true
+          description: Correo electrónico del cliente (opcional)
+          example: "juan.perez@email.com"
+
+    ProviderOrderView:
+      type: object
+      required:
+        - orderId
+        - productCode
+        - productDescription
+        - quantity
+        - deliveryAddress
+        - customerContact
+        - expectedDispatchDate
+        - status
+        - createdAt
+        - updatedAt
+      properties:
+        orderId:
+          type: string
+          format: uuid
+          description: Identificador único de la orden
+        productCode:
+          type: string
+          description: Código de producto del catálogo
+          example: "PROD-001"
+        productDescription:
+          type: string
+          description: Descripción legible del producto
+          example: "Silla ergonómica de oficina"
+        quantity:
+          type: integer
+          minimum: 1
+          description: Cantidad solicitada
+          example: 2
+        deliveryAddress:
+          $ref: '#/components/schemas/DeliveryAddress'
+        customerContact:
+          $ref: '#/components/schemas/CustomerContact'
+        expectedDispatchDate:
+          type: string
+          format: date
+          description: Fecha esperada de despacho definida por el equipo interno
+          example: "2026-07-10"
+        specialConditions:
+          type: string
+          nullable: true
+          description: Condiciones especiales de manejo o entrega
+          example: "Entregar en horario de oficina (9:00-18:00)"
+        status:
+          $ref: '#/components/schemas/OrderStatus'
+        estimatedDispatchDate:
+          type: string
+          format: date
+          nullable: true
+          description: Fecha estimada de despacho informada por el proveedor (solo si ACCEPTED)
+          example: "2026-07-08"
+        rejectionReason:
+          type: string
+          nullable: true
+          description: Motivo de rechazo informado por el proveedor (solo si REJECTED)
+          example: "Sin stock disponible para la fecha solicitada"
+        createdAt:
+          type: string
+          format: date-time
+          description: Timestamp de creación de la orden (UTC)
+        updatedAt:
+          type: string
+          format: date-time
+          description: Timestamp de la última modificación (UTC)
+
+    AcceptOrderRequest:
+      type: object
+      required:
+        - estimatedDispatchDate
+      properties:
+        estimatedDispatchDate:
+          type: string
+          format: date
+          description: |
+            Fecha estimada de despacho confirmada por el proveedor.
+            Debe ser igual o posterior a la fecha actual.
+          example: "2026-07-08"
+
+    RejectOrderRequest:
+      type: object
+      required:
+        - rejectionReason
+      properties:
+        rejectionReason:
+          type: string
+          minLength: 10
+          maxLength: 500
+          description: |
+            Motivo del rechazo. Debe tener entre 10 y 500 caracteres.
+          example: "No tenemos stock disponible del producto PROD-001 para la fecha solicitada."
+
+    ErrorResponse:
+      type: object
+      required:
+        - code
+        - message
+        - timestamp
+      properties:
+        code:
+          type: string
+          description: Código de error de negocio
+          example: "INVALID_ORDER_STATE_TRANSITION"
+        message:
+          type: string
+          description: Mensaje descriptivo del error en español
+          example: "La orden ya se encuentra en estado ACCEPTED y no puede ser modificada."
+        timestamp:
+          type: string
+          format: date-time
+          description: Timestamp del error (UTC)
+
+  responses:
+    Unauthorized:
+      description: No autenticado o token JWT inválido / expirado
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            noAutenticado:
+              value:
+                code: "UNAUTHORIZED"
+                message: "Token de autenticación inválido o expirado."
+                timestamp: "2026-06-27T15:00:00Z"

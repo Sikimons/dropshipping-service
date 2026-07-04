@@ -1,0 +1,8 @@
+-- =============================================================================
+-- Test Fixture: Provider UUID Convention
+-- PROV-TEST-UUID = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
+--
+-- This UUID is used as assigned_provider_id in order-test-fixture.sql
+-- and as the principal in JWT test tokens (Authentication.getName()).
+-- No INSERT needed — provider identity is JWT-derived.
+-- =============================================================================

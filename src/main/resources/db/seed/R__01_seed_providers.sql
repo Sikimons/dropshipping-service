@@ -1,0 +1,15 @@
+-- =============================================================================
+-- Seed: Provider UUID Convention
+-- Flyway Repeatable Migration — loaded ONLY when spring.flyway.locations
+-- includes classpath:db/seed (i.e. profiles: dev, local)
+-- =============================================================================
+-- Provider A (primary test provider — has PENDING and ACCEPTED orders):
+--   UUID: '11111111-1111-1111-1111-111111111111'
+--
+-- Provider B (secondary test provider — has REJECTED orders):
+--   UUID: '22222222-2222-2222-2222-222222222222'
+--
+-- NOTE: Providers are managed externally by the auth system.
+--       These UUIDs are used as assigned_provider_id in R__02_seed_orders.sql.
+--       No INSERT is needed here — this file exists as the canonical UUID reference.
+-- =============================================================================

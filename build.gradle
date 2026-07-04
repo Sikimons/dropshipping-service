@@ -1,0 +1,157 @@
+plugins {
+    id 'java'
+    id 'org.springframework.boot' version '4.1.0'
+    id 'io.spring.dependency-management' version '1.1.7'
+    id 'org.openapi.generator' version '7.12.0'
+    id 'jacoco'
+}
+
+group = 'com.dropshipping'
+version = '0.0.1-SNAPSHOT'
+description = 'Dropshipping Service — Gestión de Órdenes para Proveedor'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+ext {
+    cucumberVersion = '7.21.1'
+    archunitVersion = '1.3.0'
+    jjwtVersion = '0.12.6'
+    testcontainersVersion = '1.21.1'
+}
+
+dependencies {
+    // Core Spring Boot
+    implementation 'org.springframework.boot:spring-boot-starter-web'
+    implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+    implementation 'org.springframework.boot:spring-boot-starter-security'
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
+
+    // Database
+    runtimeOnly 'org.postgresql:postgresql'
+    implementation 'org.flywaydb:flyway-core'
+    implementation 'org.flywaydb:flyway-database-postgresql'
+    implementation 'org.springframework.boot:spring-boot-flyway'
+
+    // JWT
+    implementation "io.jsonwebtoken:jjwt-api:${jjwtVersion}"
+    runtimeOnly "io.jsonwebtoken:jjwt-impl:${jjwtVersion}"
+    runtimeOnly "io.jsonwebtoken:jjwt-jackson:${jjwtVersion}"
+
+    // OpenAPI generated code annotations
+    implementation 'io.swagger.core.v3:swagger-annotations:2.2.28'
+
+    // Lombok (adapters/infra layer only — NOT used in domain or application)
+    compileOnly 'org.projectlombok:lombok'
+    annotationProcessor 'org.projectlombok:lombok'
+
+    // Testing
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'org.springframework.security:spring-security-test'
+
+    // Cucumber BDD
+    testImplementation "io.cucumber:cucumber-java:${cucumberVersion}"
+    testImplementation "io.cucumber:cucumber-spring:${cucumberVersion}"
+    testImplementation "io.cucumber:cucumber-junit-platform-engine:${cucumberVersion}"
+    testImplementation 'org.junit.platform:junit-platform-suite:1.11.4'
+
+    // Testcontainers (version managed by Spring Boot BOM since 3.1+)
+    testImplementation "org.testcontainers:junit-jupiter:${testcontainersVersion}"
+    testImplementation "org.testcontainers:postgresql:${testcontainersVersion}"
+
+    // ArchUnit — Clean Architecture enforcement
+    testImplementation "com.tngtech.archunit:archunit-junit5:${archunitVersion}"
+
+    // Lombok for tests
+    testCompileOnly 'org.projectlombok:lombok'
+    testAnnotationProcessor 'org.projectlombok:lombok'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+springBoot {
+    mainClass = 'com.dropshipping.DropshippingServiceApplication'
+}
+
+// --- OpenAPI Generator ---
+def openApiOutputDir = layout.buildDirectory.dir("generated/openapi").get().asFile.path
+
+openApiGenerate {
+    generatorName = 'spring'
+    inputSpec = "$projectDir/src/main/resources/openapi/dropshipping-api.yml"
+    outputDir = openApiOutputDir
+    apiPackage = 'com.dropshipping.adapters.in.rest.api'
+    modelPackage = 'com.dropshipping.adapters.in.rest.model'
+    configOptions = [
+        interfaceOnly        : 'true',
+        useSpringBoot3       : 'true',
+        useBeanValidation    : 'false',
+        skipDefaultInterface : 'true',
+        dateLibrary          : 'java8',
+        serializationLibrary : 'jackson',
+        openApiNullable      : 'false'
+    ]
+}
+
+sourceSets.main.java.srcDir "$openApiOutputDir/src/main/java"
+compileJava.dependsOn tasks.openApiGenerate
+
+// --- JaCoCo ---
+jacoco {
+    toolVersion = '0.8.12'
+}
+
+jacocoTestReport {
+    dependsOn test
+    reports {
+        xml.required = true
+        html.required = true
+    }
+    afterEvaluate {
+        classDirectories.setFrom(files(classDirectories.files.collect {
+            fileTree(dir: it, excludes: [
+                '**/adapters/in/rest/api/**',
+                '**/adapters/in/rest/model/**',
+                '**/DropshippingServiceApplication.class'
+            ])
+        }))
+    }
+}
+
+jacocoTestCoverageVerification {
+    dependsOn jacocoTestReport
+    violationRules {
+        rule {
+            limit {
+                minimum = 0.80
+            }
+        }
+        rule {
+            enabled = true
+            element = 'CLASS'
+            excludes = [
+                'com.dropshipping.adapters.in.rest.api.*',
+                'com.dropshipping.adapters.in.rest.model.*',
+                'com.dropshipping.DropshippingServiceApplication'
+            ]
+            limit {
+                counter = 'LINE'
+                value = 'COVEREDRATIO'
+                minimum = 0.80
+            }
+        }
+    }
+}
+
+check.dependsOn jacocoTestCoverageVerification
+
+tasks.named('test') {
+    useJUnitPlatform()
+    finalizedBy jacocoTestReport
+}

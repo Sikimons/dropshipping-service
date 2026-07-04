@@ -1,0 +1,171 @@
+{
+    "proyecto":  "dropshipping-service",
+    "version":  "0.0.1-SNAPSHOT",
+    "fecha":  "2026-06-27",
+    "commit":  "N/A",
+    "tests":  {
+                  "comando":  ".\\\\gradlew.bat test jacocoTestReport",
+                  "passed":  60,
+                  "total":  60,
+                  "coverage":  83.71,
+                  "coverage_fuente":  "build/reports/jacoco/test/jacocoTestReport.xml"
+              },
+    "security":  {
+                     "fuente":  "Semgrep MCP unavailable in this environment; local grep/manual review of src/main and Spring Security config",
+                     "critical":  0,
+                     "high":  0,
+                     "secrets":  2,
+                     "hallazgos":  [
+                                       {
+                                           "severidad":  "secret",
+                                           "regla":  "hardcoded-default-credential",
+                                           "archivo":  "src/main/resources/application.yaml",
+                                           "linea":  7,
+                                           "nota":  "DB password has a plaintext default value via ${DB_PASSWORD:dropshipping}."
+                                       },
+                                       {
+                                           "severidad":  "secret",
+                                           "regla":  "hardcoded-default-secret",
+                                           "archivo":  "src/main/resources/application.yaml",
+                                           "linea":  26,
+                                           "nota":  "JWT signing secret has a plaintext default value via ${JWT_SECRET:dev-secret-key-32-chars-minimum-please}."
+                                       },
+                                       {
+                                           "severidad":  "info",
+                                           "regla":  "manual-auth-review",
+                                           "archivo":  "src/main/java/com/dropshipping/infrastructure/config/SecurityConfig.java",
+                                           "linea":  28,
+                                           "nota":  "Manual review found /api/v1/** protected by authentication; no Semgrep MCP scan was available."
+                                       }
+                                   ]
+                 },
+    "spec":  "specs/001-provider-order-management/spec.md",
+    "criteria":  [
+                     {
+                         "id":  "FR-001",
+                         "fuente":  "spec.md · FR-001",
+                         "status":  "incumple",
+                         "evidencia":  "The functional test for viewing orders asserts fields but omits specialConditions; no test proves that special conditions are returned when present."
+                     },
+                     {
+                         "id":  "FR-002",
+                         "fuente":  "spec.md · FR-002",
+                         "status":  "cumple",
+                         "evidencia":  "Acceptance tests cover valid, past, and missing dates, and unit tests allow today as a valid dispatch date."
+                     },
+                     {
+                         "id":  "FR-003",
+                         "fuente":  "spec.md · FR-003",
+                         "status":  "cumple",
+                         "evidencia":  "Unit and integration tests verify acceptance changes status to ACCEPTED and creates an audit record for the order."
+                     },
+                     {
+                         "id":  "FR-004",
+                         "fuente":  "spec.md · FR-004",
+                         "status":  "incumple",
+                         "evidencia":  "Acceptance flow only passes orderId, providerId, and date to NotificationPort; there is no tested evidence that order details are sent to the analyst."
+                     },
+                     {
+                         "id":  "FR-005",
+                         "fuente":  "spec.md · FR-005",
+                         "status":  "cumple",
+                         "evidencia":  "Acceptance and unit tests verify rejection is only allowed from PENDING and requires a non-empty valid reason."
+                     },
+                     {
+                         "id":  "FR-006",
+                         "fuente":  "spec.md · FR-006",
+                         "status":  "cumple",
+                         "evidencia":  "Unit tests verify rejection changes status to REJECTED and creates an audit entry; integration tests verify the reject endpoint succeeds for valid input."
+                     },
+                     {
+                         "id":  "FR-007",
+                         "fuente":  "spec.md · FR-007",
+                         "status":  "incumple",
+                         "evidencia":  "The notification adapter log for rejected orders omits the rejection reason and no test proves that full order details are included in the alert."
+                     },
+                     {
+                         "id":  "FR-008",
+                         "fuente":  "spec.md · FR-008",
+                         "status":  "cumple",
+                         "evidencia":  "Integration, functional, and domain tests verify accepting or rejecting already processed orders returns INVALID_ORDER_STATE_TRANSITION."
+                     },
+                     {
+                         "id":  "FR-009",
+                         "fuente":  "spec.md · FR-009",
+                         "status":  "incumple",
+                         "evidencia":  "There is no test that proves complete persisted traceability for every state change with actor, action, and timestamp across both accept and reject flows."
+                     },
+                     {
+                         "id":  "US1-AS1",
+                         "fuente":  "spec.md · User Story 1 Acceptance Scenario 1",
+                         "status":  "incumple",
+                         "evidencia":  "The view-orders feature does not assert specialConditions, so the full required payload is not proven by tests."
+                     },
+                     {
+                         "id":  "US1-AS2",
+                         "fuente":  "spec.md · User Story 1 Acceptance Scenario 2",
+                         "status":  "cumple",
+                         "evidencia":  "Repository and functional tests verify orders are returned sorted by expectedDispatchDate and expose status values in the response."
+                     },
+                     {
+                         "id":  "US1-AS3",
+                         "fuente":  "spec.md · User Story 1 Acceptance Scenario 3",
+                         "status":  "incumple",
+                         "evidencia":  "The implementation and tests return an empty list for a provider without orders, but no informative message is produced as required by the spec."
+                     },
+                     {
+                         "id":  "US2-AS1",
+                         "fuente":  "spec.md · User Story 2 Acceptance Scenario 1",
+                         "status":  "incumple",
+                         "evidencia":  "Status change is covered, but the spec also requires analyst notification with acceptance details and estimated date, which is not proven end-to-end."
+                     },
+                     {
+                         "id":  "US2-AS2",
+                         "fuente":  "spec.md · User Story 2 Acceptance Scenario 2",
+                         "status":  "cumple",
+                         "evidencia":  "Functional and integration tests show acceptance without estimatedDispatchDate returns HTTP 400 and does not process the order."
+                     },
+                     {
+                         "id":  "US2-AS3",
+                         "fuente":  "spec.md · User Story 2 Acceptance Scenario 3",
+                         "status":  "cumple",
+                         "evidencia":  "Functional, integration, and unit tests verify a past date is rejected with INVALID_DISPATCH_DATE."
+                     },
+                     {
+                         "id":  "US3-AS1",
+                         "fuente":  "spec.md · User Story 3 Acceptance Scenario 1",
+                         "status":  "incumple",
+                         "evidencia":  "Rejection status is covered, but there is no tested evidence that the commercial alert includes order details and rejection reason as required."
+                     },
+                     {
+                         "id":  "US3-AS2",
+                         "fuente":  "spec.md · User Story 3 Acceptance Scenario 2",
+                         "status":  "cumple",
+                         "evidencia":  "Functional, integration, and unit tests verify rejection without a valid reason returns HTTP 400 and is not processed."
+                     },
+                     {
+                         "id":  "US3-AS3",
+                         "fuente":  "spec.md · User Story 3 Acceptance Scenario 3",
+                         "status":  "incumple",
+                         "evidencia":  "NotificationAdapter contains retry logic, but there is no test proving retry-once behavior and manual failure registration for reject notifications."
+                     },
+                     {
+                         "id":  "EC-001",
+                         "fuente":  "spec.md · Edge Case 1",
+                         "status":  "incumple",
+                         "evidencia":  "Conflict paths are tested, but no test proves the API also shows the current order state after another actor already processed the order."
+                     },
+                     {
+                         "id":  "EC-002",
+                         "fuente":  "spec.md · Edge Case 2",
+                         "status":  "incumple",
+                         "evidencia":  "No test or implementation evidence demonstrates consistency guarantees when connectivity is lost before confirmation is persisted."
+                     },
+                     {
+                         "id":  "EC-003",
+                         "fuente":  "spec.md · Edge Case 3",
+                         "status":  "incumple",
+                         "evidencia":  "No test proves the acceptance flow still succeeds and records a notification failure when no analyst is configured."
+                     }
+                 ]
+}

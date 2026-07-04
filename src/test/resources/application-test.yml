@@ -1,0 +1,21 @@
+spring:
+  flyway:
+    locations: classpath:db/migration
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: true
+  security:
+    user:
+      name: test
+      password: test
+
+security:
+  jwt:
+    secret: test-secret-key-32-chars-minimum-x
+
+notification:
+  analyst:
+    email: analyst-test@dropshipping.internal
+  commercial-team:
+    email: commercial-test@dropshipping.internal
